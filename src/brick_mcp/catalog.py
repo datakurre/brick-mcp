@@ -10,12 +10,14 @@ Provides:
 
 The LDraw complete.zip is bundled in the ldview Nix derivation at
   /nix/store/*-ldview-*/share/ldraw/complete.zip
+Without Nix, set LDRAW_COMPLETE_ZIP or place it at vendor/complete.zip.
 A fallback hard-coded table of ~100 common parts is used when the zip is absent.
 """
 
 from __future__ import annotations
 
 import glob
+import os
 import re
 import zipfile
 
@@ -179,6 +181,17 @@ _catalog: dict[str, dict[str, str]] | None = None
 
 
 def _locate_complete_zip() -> str | None:
+    # Explicit override first, for hosts without a Nix store (e.g. Windows).
+    env_path = os.environ.get("LDRAW_COMPLETE_ZIP", "").strip()
+    if env_path and os.path.isfile(env_path):
+        return env_path
+    vendored = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+        "vendor",
+        "complete.zip",
+    )
+    if os.path.isfile(vendored):
+        return vendored
     candidates = sorted(
         glob.glob("/nix/store/*-ldview-*/share/ldraw/complete.zip"), reverse=True
     )
