@@ -21,6 +21,8 @@ Without Nix, install Python dependencies manually:
 pip install "fastmcp>=3.1.0" "pyzipper>=0.3.6"
 ```
 
+For the full parts catalog without Nix, download `complete.zip` from [ldraw.org](https://www.ldraw.org/) and either place it at `vendor/complete.zip` or point the `LDRAW_COMPLETE_ZIP` environment variable at it. Otherwise a small built-in table of common parts is used.
+
 ## MCP client configuration
 
 ### VS Code

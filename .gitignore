@@ -14,3 +14,6 @@ __pycache__/
 
 # agents
 .agents/
+
+# LDraw library, downloaded separately
+vendor/complete.zip

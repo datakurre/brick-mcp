@@ -10,12 +10,14 @@ Provides:
 
 The LDraw complete.zip is bundled in the ldview Nix derivation at
   /nix/store/*-ldview-*/share/ldraw/complete.zip
+Without Nix, set LDRAW_COMPLETE_ZIP or place it at vendor/complete.zip.
 A fallback hard-coded table of ~100 common parts is used when the zip is absent.
 """
 
 from __future__ import annotations
 
 import glob
+import os
 import re
 import zipfile
 
@@ -179,6 +181,17 @@ _catalog: dict[str, dict[str, str]] | None = None
 
 
 def _locate_complete_zip() -> str | None:
+    # Explicit override first, for hosts without a Nix store (e.g. Windows).
+    env_path = os.environ.get("LDRAW_COMPLETE_ZIP", "").strip()
+    if env_path and os.path.isfile(env_path):
+        return env_path
+    vendored = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+        "vendor",
+        "complete.zip",
+    )
+    if os.path.isfile(vendored):
+        return vendored
     candidates = sorted(
         glob.glob("/nix/store/*-ldview-*/share/ldraw/complete.zip"), reverse=True
     )
@@ -305,12 +318,22 @@ _DIM_PATTERN = re.compile(
 def _dims_from_name(name: str) -> tuple[float, float, float]:
     nl = name.lower()
     m = _DIM_PATTERN.search(nl)
+    # Duplo uses twice the System grid: 40 LDU stud pitch, 48 LDU brick height,
+    # 24 LDU plate height (half a brick, not a third).
+    duplo = "duplo" in nl
+    pitch_half = 20.0 if duplo else 10.0
     if m:
-        z_half = float(int(m.group("m")) * 10)
-        x_half = float(int(m.group("n")) * 10)
+        z_half = int(m.group("m")) * pitch_half
+        x_half = int(m.group("n")) * pitch_half
     else:
-        x_half = z_half = 10.0
-    y_full = 8.0 if any(w in nl for w in ("plate", "tile")) else 24.0
+        x_half = z_half = pitch_half
+    flat = any(w in nl for w in ("plate", "tile"))
+    if duplo:
+        # An explicit height is given in bricks, also for tiles.
+        h = m.group("h") if m else None
+        y_full = 48.0 * float(h) if h else (24.0 if flat else 48.0)
+    else:
+        y_full = 8.0 if flat else 24.0
     return (x_half, y_full, z_half)
 
 
@@ -325,10 +348,14 @@ def get_part_dims(part_number: str) -> tuple[float, float, float]:
     pn = part_number.lower().strip()
     if not pn.endswith(".dat"):
         pn += ".dat"
+    info = get_part_info(pn)
+    # 3011 is "Duplo Brick 2 x 4" in LDraw but "Brick 1 x 10" in the hard-coded
+    # table (that one is 6111).  For Duplo parts the catalog wins.
+    if info and "duplo" in info["name"].lower():
+        return _dims_from_name(info["name"])
     hard = _PART_DIMS.get(pn)
     if hard:
         return hard
-    info = get_part_info(pn)
     if info:
         return _dims_from_name(info["name"])
     return (10.0, 24.0, 10.0)
